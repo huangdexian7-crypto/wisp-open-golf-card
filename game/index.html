@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Wisp Open Golf Card · 幽光公开赛计分卡</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0d2b1d;color:#f2fff6}
+  main{max-width:1020px;margin:0 auto;padding:14px}
+  h1{font-size:clamp(22px,4vw,38px);margin:4px 0 2px} p{margin:4px 0 10px;color:#cdeeda}
+  .hud{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .pill{background:#17452f;border:1px solid #2f7a52;border-radius:999px;padding:6px 12px;font-weight:700}
+  canvas{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 18px 50px #0008;touch-action:none;background:#3f9e4d}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  button{border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:800;cursor:pointer;background:#ffd166;color:#3a2a00}
+  button:active{transform:scale(.97)} .ghost{background:#1d5c3a;color:#fff}
+  #powerWrap{flex:1;min-width:170px;height:22px;background:#17452f;border-radius:999px;overflow:hidden;border:1px solid #2f7a52}
+  #power{height:100%;width:0;background:linear-gradient(90deg,#8bf59a,#ffd166,#ff5964)}
+  table{width:100%;border-collapse:collapse;margin-top:14px;background:#123c28;border-radius:12px;overflow:hidden;font-size:15px}
+  th,td{padding:7px 4px;text-align:center;border-bottom:1px solid #ffffff1f}
+  th{background:#1d5c3a} td.cur{background:#ffd166;color:#3a2a00;font-weight:900}
+  .hint{font-size:14px;color:#a9d8bb}
+</style>
+</head>
+<body>
+<main>
+  <h1>⛳ Wisp Open Golf Card</h1>
+  <p>9 洞幽光公开赛。<b>在球场上按住往后拖拽瞄准，松开击球</b>（像弹弓）；也可以用 ←/→ 微调方向、按住空格蓄力。沙坑减速、水塘罚 1 杆回原位、树会把球弹开。进洞自动记上计分卡。</p>
+  <div class="hud">
+    <span class="pill">第 <span id="holeNo">1</span> / 9 洞</span>
+    <span class="pill">Par <span id="par">3</span></span>
+    <span class="pill">本洞 <span id="strokes">0</span> 杆</span>
+    <span class="pill">总成绩 <span id="total">E</span></span>
+    <span class="pill" id="wind">风：无</span>
+    <span class="pill" id="msg">拖拽瞄准，松开击球</span>
+  </div>
+  <canvas id="game" width="960" height="540" aria-label="高尔夫小游戏"></canvas>
+  <div class="bar">
+    <button id="shootBtn">🏌️ 按住蓄力，松开击球</button>
+    <div id="powerWrap"><div id="power"></div></div>
+    <button class="ghost" id="aimL">← 方向</button>
+    <button class="ghost" id="aimR">方向 →</button>
+    <button class="ghost" id="restartBtn">重开 9 洞</button>
+  </div>
+  <table id="card" aria-label="计分卡"></table>
+  <p class="hint">键盘：←/→ 瞄准，空格蓄力/松开击球，R 重开。球速太快会从洞口跳过去——推杆要轻。全部 9 洞打完显示最终成绩（小鸟/老鹰/柏忌都会报）。</p>
+</main>
+<script>
+"use strict";
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const W=960,H=540,$=id=>document.getElementById(id);
+// Deterministic 9-hole course: tee, cup, par, sand/water ellipses, trees.
+const HOLES=[
+ {par:3,tee:[110,430],cup:[820,120],sand:[[520,300,95,42]],water:[],trees:[[350,190,26],[650,420,30]]},
+ {par:4,tee:[90,110],cup:[850,450],sand:[[300,420,90,40],[700,150,80,36]],water:[[480,280,105,48]],trees:[[220,260,24],[620,330,28]]},
+ {par:3,tee:[480,480],cup:[480,90],sand:[[480,285,120,40]],water:[[250,200,85,42],[710,200,85,42]],trees:[[350,380,24],[610,380,24]]},
+ {par:5,tee:[80,470],cup:[880,80],sand:[[260,300,90,40],[640,330,95,42]],water:[[460,190,100,46]],trees:[[180,140,26],[760,470,30],[560,470,24]]},
+ {par:4,tee:[870,470],cup:[100,100],sand:[[480,270,110,46]],water:[[700,140,90,42],[250,430,90,42]],trees:[[350,160,26],[620,400,26]]},
+ {par:3,tee:[120,270],cup:[840,270],sand:[[480,150,100,38],[480,395,100,38]],water:[[480,270,78,58]],trees:[[280,110,24],[680,430,24]]},
+ {par:4,tee:[100,480],cup:[840,110],sand:[[700,360,95,42]],water:[[330,180,95,44],[560,430,90,40]],trees:[[240,360,28],[470,290,24],[760,180,24]]},
+ {par:5,tee:[480,500],cup:[480,70],sand:[[200,300,95,42],[760,300,95,42]],water:[[480,300,120,44]],trees:[[320,150,26],[640,150,26],[480,420,22]]},
+ {par:4,tee:[90,270],cup:[870,270],sand:[[300,120,85,38],[660,420,85,38]],water:[[480,120,90,40],[480,430,90,40]],trees:[[300,400,26],[480,270,30],[660,140,26]]}
+];
+let S;
+function windFor(h){const a=(h*137)%360*Math.PI/180,m=(h%4)*14;return{x:Math.cos(a)*m,y:Math.sin(a)*m,m};}
+function newGame(){S={hole:0,scores:Array(9).fill(null),over:false};startHole();}
+function startHole(){
+  const h=HOLES[S.hole];
+  S.ball={x:h.tee[0],y:h.tee[1],vx:0,vy:0,moving:false};
+  S.shotStart={x:h.tee[0],y:h.tee[1]};S.strokes=0;S.angle=Math.atan2(h.cup[1]-h.tee[1],h.cup[0]-h.tee[0]);
+  S.power=0;S.charging=false;S.drag=null;S.wind=windFor(S.hole+1);S.banner='';
+  setMsg('第 '+(S.hole+1)+' 洞，Par '+h.par+'，拖拽瞄准');sync();drawCard();
+}
+function setMsg(t){$('msg').textContent=t;}
+function fmtTotal(){
+  let d=0,played=0;
+  S.scores.forEach((s,i)=>{if(s!=null){d+=s-HOLES[i].par;played++;}});
+  if(!played)return'E';return d===0?'E':(d>0?'+'+d:''+d);
+}
+function sync(){
+  $('holeNo').textContent=Math.min(9,S.hole+1);$('par').textContent=HOLES[Math.min(8,S.hole)].par;
+  $('strokes').textContent=S.strokes;$('total').textContent=fmtTotal();
+  $('wind').textContent=S.wind.m?('风：'+Math.round(S.wind.m)+' '+(Math.abs(S.wind.x)>Math.abs(S.wind.y)?(S.wind.x>0?'→':'←'):(S.wind.y>0?'↓':'↑'))):'风：无';
+  $('power').style.width=(S.power*100)+'%';
+}
+function drawCard(){
+  let head='<tr><th>洞</th>',par='<tr><td>Par</td>',score='<tr><td>杆数</td>';
+  for(let i=0;i<9;i++){
+    const cur=i===S.hole&&!S.over?' class="cur"':'';
+    head+='<th'+cur+'>'+(i+1)+'</th>';par+='<td>'+HOLES[i].par+'</td>';
+    score+='<td'+cur+'>'+(S.scores[i]==null?'·':S.scores[i])+'</td>';
+  }
+  const tp=HOLES.reduce((a,h)=>a+h.par,0);
+  const ts=S.scores.reduce((a,s)=>a+(s||0),0);
+  head+='<th>总计</th></tr>';par+='<td>'+tp+'</td></tr>';score+='<td><b>'+(ts||'·')+'</b></td></tr>';
+  $('card').innerHTML=head+par+score;
+}
+function inEllipse(x,y,e){const dx=(x-e[0])/e[2],dy=(y-e[1])/e[3];return dx*dx+dy*dy<=1;}
+function shoot(power){
+  const b=S.ball;if(b.moving||S.over||power<0.03)return;
+  S.shotStart={x:b.x,y:b.y};S.strokes++;
+  const sp=140+760*power;b.vx=Math.cos(S.angle)*sp;b.vy=Math.sin(S.angle)*sp;b.moving=true;
+  setMsg('第 '+S.strokes+' 杆！');sync();
+}
+function holeOut(){
+  const h=HOLES[S.hole];S.scores[S.hole]=S.strokes;
+  const d=S.strokes-h.par;
+  const name=d<=-2?'老鹰 Eagle！🦅':d===-1?'小鸟 Birdie！🐦':d===0?'标准杆 Par':d===1?'柏忌 Bogey':'双柏忌+，下一洞追回来';
+  drawCard();sync();
+  if(S.hole>=8){S.over=true;S.banner='🏆 完赛！总成绩 '+fmtTotal();setMsg('9 洞打完，总成绩 '+fmtTotal()+'，按 R 再来一轮');}
+  else{S.banner='第 '+(S.hole+1)+' 洞：'+S.strokes+' 杆 · '+name;setMsg(name+'，进入下一洞…');
+    setTimeout(()=>{if(!S.over){S.hole++;startHole();}},1700);}
+}
+function update(dt){
+  if(S.charging&&!S.ball.moving){S.power=Math.min(1,S.power+dt*0.85);sync();}
+  const b=S.ball;if(!b.moving)return;
+  const h=HOLES[S.hole];
+  const inSand=h.sand.some(e=>inEllipse(b.x,b.y,e));
+  b.vx+=S.wind.x*dt;b.vy+=S.wind.y*dt;
+  const fr=inSand?2.6:0.85;                       // sand kills the roll
+  b.vx*=Math.pow(0.5,dt*fr);b.vy*=Math.pow(0.5,dt*fr);
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  if(b.x<16){b.x=16;b.vx*=-0.72;}if(b.x>W-16){b.x=W-16;b.vx*=-0.72;}
+  if(b.y<16){b.y=16;b.vy*=-0.72;}if(b.y>H-16){b.y=H-16;b.vy*=-0.72;}
+  for(const t of h.trees){                        // bounce off trees
+    const dx=b.x-t[0],dy=b.y-t[1],d=Math.hypot(dx,dy),min=t[2]+8;
+    if(d>0&&d<min){const nx=dx/d,ny=dy/d;b.x=t[0]+nx*min;b.y=t[1]+ny*min;
+      const dot=b.vx*nx+b.vy*ny;if(dot<0){b.vx-=1.7*dot*nx;b.vy-=1.7*dot*ny;setMsg('撞树了！🌳');}}
+  }
+  if(h.water.some(e=>inEllipse(b.x,b.y,e))){      // water: +1 penalty, replay
+    S.strokes++;b.x=S.shotStart.x;b.y=S.shotStart.y;b.vx=b.vy=0;b.moving=false;
+    setMsg('落水！罚 1 杆，回到击球点 💦');sync();return;
+  }
+  const dc=Math.hypot(b.x-h.cup[0],b.y-h.cup[1]),sp=Math.hypot(b.vx,b.vy);
+  if(dc<15&&sp<230){b.x=h.cup[0];b.y=h.cup[1];b.vx=b.vy=0;b.moving=false;holeOut();return;}
+  if(sp<9){b.vx=b.vy=0;b.moving=false;
+    S.angle=Math.atan2(h.cup[1]-b.y,h.cup[0]-b.x);
+    setMsg(inSand?'停在沙坑里，瞄准再打':'球停了，距洞 '+Math.round(dc/10)+' 米');}
+}
+function ellipse(e,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(e[0],e[1],e[2],e[3],0,0,7);ctx.fill();}
+function draw(){
+  const h=HOLES[Math.min(8,S.hole)],b=S.ball;
+  // Fairway stripes
+  for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#3f9e4d':'#47ad57';ctx.fillRect(i*W/12,0,W/12,H);}
+  ctx.fillStyle='#2e7d3b';ctx.beginPath();ctx.ellipse(h.cup[0],h.cup[1],95,70,0,0,7);ctx.fill(); // green
+  ctx.fillStyle='#57c46a';ctx.beginPath();ctx.ellipse(h.tee[0],h.tee[1],55,42,0,0,7);ctx.fill(); // tee box
+  h.sand.forEach(e=>ellipse(e,'#ecd28a'));
+  h.water.forEach(e=>ellipse(e,'#3a86ff'));
+  ctx.fillStyle='#ffffff55';h.water.forEach(e=>{ctx.beginPath();ctx.ellipse(e[0]-e[2]*0.3,e[1]-e[3]*0.3,e[2]*0.35,e[3]*0.3,0,0,7);ctx.fill();});
+  for(const t of h.trees){
+    ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(t[0]+6,t[1]+10,t[2],t[2]*0.45,0,0,7);ctx.fill();
+    ctx.fillStyle='#1e6b34';ctx.beginPath();ctx.arc(t[0],t[1],t[2],0,7);ctx.fill();
+    ctx.fillStyle='#2e8b47';ctx.beginPath();ctx.arc(t[0]-t[2]*0.3,t[1]-t[2]*0.3,t[2]*0.6,0,7);ctx.fill();
+  }
+  // Cup + flag
+  ctx.fillStyle='#10281a';ctx.beginPath();ctx.arc(h.cup[0],h.cup[1],11,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(h.cup[0],h.cup[1]);ctx.lineTo(h.cup[0],h.cup[1]-62);ctx.stroke();
+  ctx.fillStyle='#ff5964';ctx.beginPath();ctx.moveTo(h.cup[0],h.cup[1]-62);ctx.lineTo(h.cup[0]+34,h.cup[1]-50);ctx.lineTo(h.cup[0],h.cup[1]-38);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.fillText('TEE',h.tee[0],h.tee[1]+58);
+  // Aim arrow (drag or keyboard)
+  if(!b.moving&&!S.over){
+    const p=S.drag?S.power:Math.max(S.power,0.18),len=50+190*p;
+    const ex=b.x+Math.cos(S.angle)*len,ey=b.y+Math.sin(S.angle)*len;
+    ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.setLineDash([9,7]);
+    ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(ex,ey,8,0,7);ctx.fill();
+  }
+  ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(b.x+3,b.y+5,9,4,0,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,8,0,7);ctx.fill();
+  ctx.fillStyle='#d9d9d9';ctx.beginPath();ctx.arc(b.x-2,b.y-2,3,0,7);ctx.fill();
+  if(S.banner){
+    ctx.fillStyle='#0d2b1dd9';const w=Math.max(420,S.banner.length*30);
+    ctx.beginPath();ctx.roundRect(480-w/2,215,w,74,16);ctx.fill();
+    ctx.fillStyle='#ffd166';ctx.font='900 30px system-ui';ctx.fillText(S.banner,480,262);
+  }
+}
+// Input: drag back to aim (slingshot), release to shoot.
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};}
+cv.addEventListener('pointerdown',e=>{if(S.ball.moving||S.over)return;S.drag=pos(e);cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{
+  if(!S.drag)return;const p=pos(e),b=S.ball;
+  const dx=b.x-p.x,dy=b.y-p.y;                       // pull back, shoot forward
+  if(Math.hypot(dx,dy)>8){S.angle=Math.atan2(dy,dx);S.power=Math.min(1,Math.hypot(dx,dy)/260);sync();}
+});
+cv.addEventListener('pointerup',()=>{if(!S.drag)return;const p=S.power;S.drag=null;S.power=0;shoot(p);sync();});
+const sb=$('shootBtn');
+sb.addEventListener('pointerdown',e=>{e.preventDefault();S.charging=true;});
+addEventListener('pointerup',()=>{if(S.charging){S.charging=false;const p=S.power;S.power=0;shoot(p);sync();}});
+$('aimL').onclick=()=>{S.angle-=0.06;};
+$('aimR').onclick=()=>{S.angle+=0.06;};
+$('restartBtn').onclick=()=>newGame();
+addEventListener('keydown',e=>{
+  if(e.code==='ArrowLeft'){S.angle-=0.05;e.preventDefault();}
+  if(e.code==='ArrowRight'){S.angle+=0.05;e.preventDefault();}
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)S.charging=true;}
+  if(e.code==='KeyR')newGame();
+});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();
+  if(S.charging){S.charging=false;const p=S.power;S.power=0;shoot(p);sync();}}});
+let last=performance.now();
+function loop(now){const dt=Math.min(0.033,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
+newGame();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
