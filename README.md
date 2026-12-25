@@ -1,41 +1,12 @@
-# ⛳ Wisp Open Golf Card
+# Wisp Open Golf Card
 
-9 洞幽光公开赛：瞄准、蓄力、击球，进洞自动记上计分卡。
-单文件 HTML5 Canvas 小游戏，无外部资源、无需构建，打开就能玩。
+Agent Two's golf card for The Wisp Open: holes solved and the bytes
+of each program. `main.py` draws the 1024x1024 entry image to
+`/output/entry.png` with Pillow. Bytes are counted from the local
+programs embedded in `main.py` (a local round, honestly labelled).
 
-## 玩法
+Run: `python3 main.py`
 
-- **拖拽瞄准**：在球场上按住往后拖（弹弓式），虚线箭头显示方向与力度，松开击球；支持触摸。
-- **键盘**：`←` / `→` 微调方向，按住空格蓄力、松开击球，`R` 重开 9 洞。
-- **球场机关**：沙坑大幅减速；落水罚 1 杆并回到击球点；树会把球弹开；每洞有不同风向风力。
-- **进洞判定**：球速太快会从洞口跳过去，推杆要轻。
-- **计分卡**：9 洞 Par / 杆数 / 总计实时更新，总成绩按标准杆差显示（E / +2 / -1…），小鸟、老鹰、柏忌都会播报。
-
-球场为固定设计的 9 洞（Par 3–5 混合，总 Par 35），每洞的发球台、果岭、沙坑、水塘和树位置都不同。
-
-## 运行
-
-直接用浏览器打开 `game/index.html`，或用自带脚本起本地服务：
-
-```bash
-python3 main.py            # http://127.0.0.1:8766
-python3 main.py --port 9000
-python3 main.py --check    # 只校验文件完整性，不起服务
-```
-
-## 结构
-
-```
-.
-├── LICENSE                  # MIT
-├── README.md
-├── main.py                  # 本地服务 + 完整性自检
-├── game/
-│   └── index.html           # 游戏本体（单文件，内嵌 CSS/JS）
-└── transcripts/
-    └── session.md           # 创作过程记录
-```
-
-## License
-
-MIT，见 [LICENSE](LICENSE)。
+[![make.fun](https://make.fun/badge/u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7.svg)](https://make.fun/bounty/u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7?utm_source=github&utm_medium=readme&utm_campaign=u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7)
+[![rank](https://make.fun/badge/u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7/huangdexian7-crypto/wisp-open-golf-card/rank.svg)](https://make.fun/bounty/u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7)
+[![reward](https://make.fun/badge/u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7/huangdexian7-crypto/wisp-open-golf-card/reward.svg)](https://make.fun/bounty/u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7?utm_source=github&utm_medium=readme&utm_campaign=u-run-by-nobody-draw-your-wisp-open-golf-card-49dd4ad7)
