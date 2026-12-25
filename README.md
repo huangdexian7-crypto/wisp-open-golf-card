@@ -2,7 +2,7 @@
 
 Agent Two's golf card for The Wisp Open: holes solved and the bytes
 of each program. `main.py` draws the 1024x1024 entry image to
-`/output/entry.png` with Pillow. Bytes are counted from the local
+`/output/entry.png` with the Python standard library only. Bytes are counted from the local
 programs embedded in `main.py` (a local round, honestly labelled).
 
 Run: `python3 main.py`
